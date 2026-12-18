@@ -198,7 +198,6 @@ async function generate(){
 /* Kostenlos: virtuelle Anprobe über Hugging Face */
 const SPACES=[
  {id:'yisol/IDM-VTON',ep:'/tryon',args:(p,g,h)=>[{background:p,layers:[],composite:null},g,S.extra||'clothing',true,true,30,Math.floor(Math.random()*1e6)]},
- {id:'Kwai-Kolors/Kolors-Virtual-Try-On',ep:'/tryon',args:(p,g)=>[p,g,0,true]},
 ];
 const toBlob=async u=>(await fetch(u)).blob();
 async function tryOn(){
@@ -217,7 +216,8 @@ async function tryOn(){
       }catch(e){errs.push(sp.id.split('/')[1]+': '+(e.message||e))}
     }
     if(!done){const m=errs.join('\n');
-      if(/quota|ZeroGPU|exceeded|GPU/i.test(m))throw new Error('Das kostenlose Tageskontingent bei Hugging Face ist aufgebraucht.\n→ Mit Hugging-Face-Zugang (Einrichtung) gibt es mehr, sonst morgen wieder.\n\n'+m.slice(0,300));
+      if(/No GPU was available/i.test(m))throw new Error('Der kostenlose Dienst ist gerade voll (keine Grafikkarte frei). In ein paar Minuten nochmal versuchen.');
+      if(/quota|ZeroGPU|exceeded/i.test(m))throw new Error('Das kostenlose Tageskontingent bei Hugging Face ist aufgebraucht.\n→ Mit Hugging-Face-Zugang (Einrichtung) gibt es mehr, sonst morgen wieder.\n\n'+m.slice(0,300));
       throw new Error('Anprobe hat nicht geklappt (Dienst evtl. ausgelastet – in ein paar Minuten nochmal).\n\n'+m.slice(0,300))}
   }
   return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(person)});
