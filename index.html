@@ -123,7 +123,8 @@ details summary{cursor:pointer;font-weight:700}
 
 <div class="card" style="padding:10px 14px"><span class="hint">Dienst:</span>
 <select id="eng" style="font-size:16px;padding:6px;border-radius:8px;border:1px solid #ddd">
-<option value="puter">Puter – kostenlos, ohne Schlüssel (empfohlen)</option>
+<option value="puter-lite">Puter Sparmodus – günstigstes Modell</option>
+<option value="puter">Puter – beste Qualität</option>
 <option value="gemini">Gemini-Schlüssel (kostet)</option>
 <option value="hf">Hugging Face Anprobe (oft voll)</option></select></div>
 <button class="main" id="go">✨ Bild erzeugen</button>
@@ -150,7 +151,7 @@ const db=new Promise((ok,no)=>{const r=indexedDB.open('suleen',1);r.onupgradenee
 const get=async k=>{const d=await db;return new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})};
 const put=async(k,v)=>{const d=await db;return new Promise(r=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r})};
 
-let S={tpl:'std',head:'',bul:'',hang:[],frame:false,eng:'puter',hf:'',avatar:[],key:'',body:[],face:[],cloth:[],logo:[],slogan:'',addr:'',extra:''};
+let S={_v:2,tpl:'std',head:'',bul:'',hang:[],frame:false,eng:'puter',hf:'',avatar:[],key:'',body:[],face:[],cloth:[],logo:[],slogan:'',addr:'',extra:''};
 
 /* Bilder */
 const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
@@ -255,7 +256,7 @@ function scene(startIdx){
   return s;
 }
 /* Kostenlos über Puter (Nano Banana), ohne Schlüssel */
-async function viaPuter(){
+async function viaPuter(lite){
   if(typeof puter==='undefined')throw new Error('Puter konnte nicht geladen werden – Internet prüfen und Seite neu laden.');
   if(!puter.auth.isSignedIn()){setStatus('Bitte einmalig bei Puter anmelden (kostenloses Konto) – Fenster öffnet sich…',false,true);await puter.auth.signIn()}
   const model=S.avatar.length?S.avatar:S.body.concat(S.face);
@@ -263,7 +264,7 @@ async function viaPuter(){
    ?`Image 1 shows the woman (avatar). The other images show clothing. Create a photorealistic full-body fashion photo: EXACTLY this woman from image 1 (same face, hair, skin tone, figure, unchanged) wearing EXACTLY these garments (color, pattern, texture, cut faithful). ${S.extra||''} Bright boutique with vertical light-wood slat wall and light wooden floor, soft natural light, catalogue look, portrait 4:5, woman slightly right of center with free space on the left. No text, no logos.`
    :buildPrompt();
   const refs=model.concat(S.cloth);const full=prompt+scene(refs.length+1);
-  const img=await puter.ai.txt2img(full,{model:'gemini-3.1-flash-image',input_images:refs.concat(S.hang),ratio:{w:4,h:5},quality:'1K'});
+  const img=await puter.ai.txt2img(full,{model:lite?'gemini-3.1-flash-lite-image':'gemini-3.1-flash-image',input_images:refs.concat(S.hang),ratio:{w:4,h:5},quality:'1K'});
   const src=img?.src;if(!src)throw new Error('Kein Bild zurückbekommen – nochmal versuchen.');
   if(src.startsWith('data:'))return src;
   const b=await (await fetch(src)).blob();
@@ -359,7 +360,7 @@ async function run(){
   busy=true;$('go').disabled=true;const t0=Date.now();
   const tick=()=>setStatus(`Bild wird erzeugt… ${Math.round((Date.now()-t0)/1000)} s (meist 10–40 s)`,false,true);tick();
   const iv=free?0:setInterval(tick,500);
-  try{let photo;if(eng==='puter'){try{photo=await viaPuter()}catch(e){throw new Error(puterErr(e))}}else photo=free?await tryOn():await generate();clearInterval(iv);setStatus('Fertig ✓');await showResult(await compose(photo),photo)}
+  try{let photo;if(eng.startsWith('puter')){try{photo=await viaPuter(eng==='puter-lite')}catch(e){throw new Error(puterErr(e))}}else photo=free?await tryOn():await generate();clearInterval(iv);setStatus('Fertig ✓');await showResult(await compose(photo),photo)}
   catch(e){clearInterval(iv);setStatus('⚠️ '+e.message,true)}
   finally{busy=false;$('go').disabled=false}
 }
@@ -390,7 +391,7 @@ $('ownIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
 /* Start */
 (async()=>{
   try{for(const k of Object.keys(S)){const v=await get(k);if(v!==undefined)S[k]=v}}catch(_){setStatus('Speicher nicht verfügbar – Fotos werden nicht gemerkt.',true)}
-  $('eng').value=S.eng||'puter';$('tpl').value=S.tpl||'std';$('head').value=S.head||$('head').value;$('bul').value=S.bul||$('bul').value;S.head=$('head').value;S.bul=$('bul').value;const st=()=>$('shoeOpts').style.display=$('tpl').value==='shoes'?'':'none';$('tpl').addEventListener('input',st);st();$('frame').checked=!!S.frame;$('frame').onchange=()=>{S.frame=$('frame').checked;put('frame',S.frame)};$('key').value=S.key;$('hf').value=S.hf;$('slogan').value=S.slogan||'Stilvoll & bequem ♡';$('addr').value=S.addr||'Hansastr. 1|46236 Bottrop';$('extra').value=S.extra||'';S.slogan=$('slogan').value;S.addr=$('addr').value;
+  $('eng').value=S.eng||'puter-lite';$('tpl').value=S.tpl||'std';$('head').value=S.head||$('head').value;$('bul').value=S.bul||$('bul').value;S.head=$('head').value;S.bul=$('bul').value;const st=()=>$('shoeOpts').style.display=$('tpl').value==='shoes'?'':'none';$('tpl').addEventListener('input',st);st();$('frame').checked=!!S.frame;$('frame').onchange=()=>{S.frame=$('frame').checked;put('frame',S.frame)};$('key').value=S.key;$('hf').value=S.hf;$('slogan').value=S.slogan||'Stilvoll & bequem ♡';$('addr').value=S.addr||'Hansastr. 1|46236 Bottrop';$('extra').value=S.extra||'';S.slogan=$('slogan').value;S.addr=$('addr').value;
   if(S.key)$('keyCard').querySelector('.hint').textContent='Schlüssel gespeichert ✓';
   for(const k of ['tpl','head','bul','eng','hf','key','slogan','addr','extra'])$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();put(k,S[k])});
   [['hang',3],['avatar',1],['body',1],['face',4],['cloth',4],['logo',1]].forEach(([n,m])=>{picker(n,m);render(n,m)});
