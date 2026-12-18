@@ -83,10 +83,26 @@ details summary{cursor:pointer;font-weight:700}
 </div>
 
 <div class="card">
-  <h2>👗 Kleidung</h2>
+  <h2>🖼️ Vorlage</h2>
+  <select id="tpl" style="font-size:16px;padding:8px;border-radius:8px;border:1px solid #ddd;width:100%">
+    <option value="std">Kleidung – stehend vor der Holzwand</option>
+    <option value="shoes">Schuhe – sitzend auf Hocker, Schuh-Foto im Kreis</option>
+  </select>
+  <div id="shoeOpts" style="display:none;margin-top:8px">
+    <div class="hint">Überschrift</div><input type="text" id="head" value="Stylisch durch den Winter ♡">
+    <div class="hint" style="margin-top:6px">3 Vorteile (mit | trennen)</div><input type="text" id="bul" value="Bequem|Warm|Modisch">
+  </div>
+</div>
+
+<div class="card">
+  <h2>👗 Kleidung / Schuhe</h2>
   <div class="hint">Fotos vom Teil (Bügel, flach, oder an einer Puppe). Mehrere Teile = ganzes Outfit.</div>
   <label class="pick">👗 Fotos wählen<input type="file" id="clothIn" accept="image/*" multiple></label>
   <div class="thumbs" id="clothTh"></div>
+  <div class="hint" style="margin-top:12px"><b>Im Hintergrund aufhängen</b> (optional): Teile, die links an der Holzwand auf Bügeln hängen sollen, z.B. andere Farben</div>
+  <label class="pick">🪝 Fotos wählen<input type="file" id="hangIn" accept="image/*" multiple></label>
+  <div class="thumbs" id="hangTh"></div>
+  <div style="margin-top:8px"><label><input type="checkbox" id="frame"> Bilderrahmen „Mode mit Stil ♡“ an der Wand</label></div>
   <div class="hint" style="margin-top:10px">Zusatzwunsch (optional)</div>
   <input type="text" id="extra" placeholder="z.B. mit weißen Sneakern, Hände in den Taschen">
 </div>
@@ -134,7 +150,7 @@ const db=new Promise((ok,no)=>{const r=indexedDB.open('suleen',1);r.onupgradenee
 const get=async k=>{const d=await db;return new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})};
 const put=async(k,v)=>{const d=await db;return new Promise(r=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r})};
 
-let S={eng:'puter',hf:'',avatar:[],key:'',body:[],face:[],cloth:[],logo:[],slogan:'',addr:'',extra:''};
+let S={tpl:'std',head:'',bul:'',hang:[],frame:false,eng:'puter',hf:'',avatar:[],key:'',body:[],face:[],cloth:[],logo:[],slogan:'',addr:'',extra:''};
 
 /* Bilder */
 const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
@@ -174,7 +190,7 @@ Full body from head to shoes, smiling, in a bright boutique with a vertical ligh
 }
 async function callGemini(model){
   const old=model.includes('2.0');
-  const body={contents:[{parts:[{text:buildPrompt()},part(S.body[0]),...S.face.map(part),...S.cloth.map(part)]}],
+  const body={contents:[{parts:[{text:buildPrompt()+scene(2+S.face.length+S.cloth.length)},part(S.body[0]),...S.face.map(part),...S.cloth.map(part),...S.hang.map(part)]}],
     generationConfig:old?{responseModalities:['TEXT','IMAGE']}:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:'4:5'}}};
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),90000);
   let res;
@@ -231,6 +247,13 @@ async function tryOn(){
   return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(person)});
 }
 
+function scene(startIdx){
+  if($('tpl').value==='shoes')return ` IMPORTANT – override the setting and pose described above: The garment images show SHOES. She wears EXACTLY these shoes (color, material, sole, straps faithful), plus a cream chunky knit sweater and black leather leggings unless other clothes are given. She SITS on a round pink velvet pouf, legs crossed or one knee up, chin resting on her hand, smiling, shoes clearly visible and in focus in the foreground. Setting: elegant boutique with blurred clothing racks and warm lights. Place her in the LEFT half of the image; the right ~40% should be soft blurred pink background with nothing important (text will be added there). Portrait 4:5. No text.`;
+  let s='';
+  if(S.hang.length)s+=` Images ${startIdx} to ${startIdx+S.hang.length-1} show additional garments: hang EXACTLY these garments on black hangers on hooks on the wood slat wall to the LEFT of the woman, slightly behind her, fully visible, faithful colors and patterns.`;
+  if($('frame').checked)s+=` On the right side of the wall hang a small black picture frame with the handwritten pink-and-black script text "Mode mit Stil" and a small heart.`;
+  return s;
+}
 /* Kostenlos über Puter (Nano Banana), ohne Schlüssel */
 async function viaPuter(){
   if(typeof puter==='undefined')throw new Error('Puter konnte nicht geladen werden – Internet prüfen und Seite neu laden.');
@@ -239,7 +262,8 @@ async function viaPuter(){
   const prompt=S.avatar.length
    ?`Image 1 shows the woman (avatar). The other images show clothing. Create a photorealistic full-body fashion photo: EXACTLY this woman from image 1 (same face, hair, skin tone, figure, unchanged) wearing EXACTLY these garments (color, pattern, texture, cut faithful). ${S.extra||''} Bright boutique with vertical light-wood slat wall and light wooden floor, soft natural light, catalogue look, portrait 4:5, woman slightly right of center with free space on the left. No text, no logos.`
    :buildPrompt();
-  const img=await puter.ai.txt2img(prompt,{model:'gemini-3.1-flash-image',input_images:model.concat(S.cloth),ratio:{w:4,h:5},quality:'1K'});
+  const refs=model.concat(S.cloth);const full=prompt+scene(refs.length+1);
+  const img=await puter.ai.txt2img(full,{model:'gemini-3.1-flash-image',input_images:refs.concat(S.hang),ratio:{w:4,h:5},quality:'1K'});
   const src=img?.src;if(!src)throw new Error('Kein Bild zurückbekommen – nochmal versuchen.');
   if(src.startsWith('data:'))return src;
   const b=await (await fetch(src)).blob();
@@ -260,12 +284,34 @@ function brush(x,cx,cy,w,h,rot){
     for(let a=0;a<=Math.PI*2+.01;a+=.12){const rx=w/2*(1+Math.sin(a*7+k)*.03+k*.03),ry=h/2*(1+Math.cos(a*9+k)*.06+k*.04);x.lineTo(Math.cos(a)*rx,Math.sin(a)*ry)}x.fill()}
   x.restore();
 }
+async function shoeLayout(x,c){
+  const W=1080,H=1350;
+  const g=x.createLinearGradient(520,0,1080,0);g.addColorStop(0,'rgba(248,214,228,0)');g.addColorStop(.18,'rgba(248,214,228,.92)');g.addColorStop(1,'rgba(244,196,216,.97)');
+  x.fillStyle=g;x.fillRect(520,0,560,H);
+  x.textAlign='center';const cx=820;
+  if(S.logo[0]){const l=await loadImg(S.logo[0]);const lw=420,lh=Math.min(220,l.height*lw/l.width);x.drawImage(l,cx-lw/2,40,lw,lh)}
+  else{x.fillStyle='#1a0a12';x.font='150px "Great Vibes"';x.fillText('SuLeen',cx,185);
+    x.strokeStyle='#a3245d';x.lineWidth=4;x.beginPath();x.moveTo(cx-200,215);x.quadraticCurveTo(cx,205,cx+200,215);x.stroke();
+    x.font='bold 30px Nunito';x.fillStyle='#222';x.fillText('D A M E N B O U T I Q U E',cx,262)}
+  const hd=(S.head||'').trim().split(/\s+/);const m=Math.floor(hd.length/2)+(hd.length%2?1:0)-(hd.length>3?1:0);x.fillStyle='#1a0a12';x.font='78px "Great Vibes"';
+  x.fillText(hd.slice(0,m).join(' '),cx,370);x.fillText(hd.slice(m).join(' '),cx,455);
+  if(S.cloth[0]){const p=await loadImg(S.cloth[0]);const r=210,cy=720;x.save();x.beginPath();x.arc(cx,cy,r,0,7);x.closePath();
+    x.fillStyle='#fff';x.fill();x.clip();const s=Math.max(2*r/p.width,2*r/p.height);x.drawImage(p,cx-p.width*s/2,cy-p.height*s/2,p.width*s,p.height*s);x.restore();
+    x.strokeStyle='#fff';x.lineWidth=10;x.beginPath();x.arc(cx,cy,r,0,7);x.stroke()}
+  x.textAlign='left';(S.bul||'').split('|').map(s=>s.trim()).filter(Boolean).slice(0,3).forEach((b,i)=>{const y=1000+i*70;
+    x.fillStyle='#c2417a';x.beginPath();x.arc(700,y-14,22,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=6;x.beginPath();x.moveTo(689,y-14);x.lineTo(698,y-4);x.lineTo(713,y-25);x.stroke();
+    x.fillStyle='#222';x.font='bold 46px Nunito';x.fillText(b,740,y)});
+  const ad=(S.addr||'').split('|').map(s=>s.trim()).filter(Boolean).join(', ');
+  if(ad){x.fillStyle='#b8336e';x.fillRect(560,1240,520,70);x.fillStyle='#fff';x.font='34px Nunito';x.textAlign='center';x.fillText('📍 '+ad,820,1287)}
+  x.textAlign='left';return c;
+}
 async function compose(photo){
   try{await document.fonts.load('80px "Great Vibes"');await document.fonts.load('bold 40px Nunito')}catch(_){}
   const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const im=await loadImg(photo);const s=Math.max(W/im.width,H/im.height);
   x.drawImage(im,(W-im.width*s)/2,Math.min(0,(H-im.height*s)*0.15),im.width*s,im.height*s);
   if(!$('ovl').checked)return c;
+  if($('tpl').value==='shoes')return shoeLayout(x,c);
   if(S.logo[0]){const l=await loadImg(S.logo[0]);const lw=440,lh=Math.min(300,l.height*lw/l.width);x.drawImage(l,30,40,lw,lh)}
   else{brush(x,250,170,470,250,-.04);x.fillStyle='#2b0d1c';x.font='160px "Great Vibes"';x.fillText('SuLeen',40,200);
     x.font='40px Nunito';x.fillText('Damenboutique',140,262);x.strokeStyle='#c2417a';x.lineWidth=4;x.beginPath();x.moveTo(130,285);x.quadraticCurveTo(250,275,380,284);x.stroke()}
@@ -344,10 +390,10 @@ $('ownIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
 /* Start */
 (async()=>{
   try{for(const k of Object.keys(S)){const v=await get(k);if(v!==undefined)S[k]=v}}catch(_){setStatus('Speicher nicht verfügbar – Fotos werden nicht gemerkt.',true)}
-  $('eng').value=S.eng||'puter';$('key').value=S.key;$('hf').value=S.hf;$('slogan').value=S.slogan||'Stilvoll & bequem ♡';$('addr').value=S.addr||'Hansastr. 1|46236 Bottrop';$('extra').value=S.extra||'';S.slogan=$('slogan').value;S.addr=$('addr').value;
+  $('eng').value=S.eng||'puter';$('tpl').value=S.tpl||'std';$('head').value=S.head||$('head').value;$('bul').value=S.bul||$('bul').value;S.head=$('head').value;S.bul=$('bul').value;const st=()=>$('shoeOpts').style.display=$('tpl').value==='shoes'?'':'none';$('tpl').addEventListener('input',st);st();$('frame').checked=!!S.frame;$('frame').onchange=()=>{S.frame=$('frame').checked;put('frame',S.frame)};$('key').value=S.key;$('hf').value=S.hf;$('slogan').value=S.slogan||'Stilvoll & bequem ♡';$('addr').value=S.addr||'Hansastr. 1|46236 Bottrop';$('extra').value=S.extra||'';S.slogan=$('slogan').value;S.addr=$('addr').value;
   if(S.key)$('keyCard').querySelector('.hint').textContent='Schlüssel gespeichert ✓';
-  for(const k of ['eng','hf','key','slogan','addr','extra'])$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();put(k,S[k])});
-  [['avatar',1],['body',1],['face',4],['cloth',4],['logo',1]].forEach(([n,m])=>{picker(n,m);render(n,m)});
+  for(const k of ['tpl','head','bul','eng','hf','key','slogan','addr','extra'])$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();put(k,S[k])});
+  [['hang',3],['avatar',1],['body',1],['face',4],['cloth',4],['logo',1]].forEach(([n,m])=>{picker(n,m);render(n,m)});
   $('key').addEventListener('change',updateSetup);updateSetup();
   $('setup').open=!(S.avatar.length||(S.key&&S.body.length&&S.face.length));
 })();
