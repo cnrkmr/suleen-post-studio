@@ -43,25 +43,36 @@ details summary{cursor:pointer;font-weight:700}
 <div class="sub">Post-Studio</div>
 
 <details id="setup" open><summary class="card" style="display:block">⚙️ Einrichtung (Model & Schlüssel)</summary>
-<div class="card" id="keyCard">
+<div class="card">
+  <h2>🧍‍♀️ Avatar (kostenlos)</h2>
+  <div class="hint">EIN Ganzkörperfoto deiner Mutter, so wie sie auf allen Bildern aussehen soll (von vorn, stehend, schlichtes Oberteil, Arme leicht vom Körper). Tipp: einmal in der Gemini-App erzeugen („diese Frau, Ganzkörper, Holzlamellen-Boutique“). Die App zieht ihr dann nur noch die Kleidung an.</div>
+  <label class="pick">📷 Avatar wählen<input type="file" id="avatarIn" accept="image/*"></label>
+  <div class="thumbs" id="avatarTh"></div>
+  <div class="hint" style="margin-top:10px">Hugging-Face-Zugang (optional, gibt mehr kostenlose Bilder pro Tag): auf <a href="https://huggingface.co/settings/tokens" target="_blank">huggingface.co/settings/tokens</a> → „Create new token“ → Typ „Read“ → einfügen.</div>
+  <input type="password" id="hf" placeholder="hf_…" autocomplete="off">
+</div>
+
+<details class="card"><summary>Gemini-Modus (kostet ca. 4 Cent/Bild)</summary>
+<div id="keyCard" style="margin-top:10px">
   <h2>🔑 Gemini-Schlüssel</h2>
   <div class="hint">Einmalig: auf <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> anmelden → „Create API key“ → kopieren → hier einfügen. Bleibt nur auf diesem Handy.</div>
   <input type="password" id="key" placeholder="AIza…" autocomplete="off">
 </div>
 
-<div class="card">
+<div>
   <h2>Körper-Vorlage</h2>
   <div class="hint">Figur & Pose (z.B. das KI-Bild). Einmalig, wird gespeichert.</div>
   <label class="pick">📷 Bild wählen<input type="file" id="bodyIn" accept="image/*"></label>
   <div class="thumbs" id="bodyTh"></div>
 </div>
 
-<div class="card">
+<div>
   <h2>Gesicht</h2>
   <div class="hint">1–4 Fotos deiner Mutter, Gesicht gut sichtbar. Einmalig, wird gespeichert.</div>
   <label class="pick">📷 Fotos wählen<input type="file" id="faceIn" accept="image/*" multiple></label>
   <div class="thumbs" id="faceTh"></div>
 </div>
+</details>
 
 </details>
 
@@ -115,7 +126,7 @@ const db=new Promise((ok,no)=>{const r=indexedDB.open('suleen',1);r.onupgradenee
 const get=async k=>{const d=await db;return new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})};
 const put=async(k,v)=>{const d=await db;return new Promise(r=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r})};
 
-let S={key:'',body:[],face:[],cloth:[],logo:[],slogan:'',addr:'',extra:''};
+let S={hf:'',avatar:[],key:'',body:[],face:[],cloth:[],logo:[],slogan:'',addr:'',extra:''};
 
 /* Bilder */
 const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
@@ -129,17 +140,16 @@ function render(name,max){
 function picker(name,max){
   $(name+'In').onchange=async e=>{
     const files=[...e.target.files];e.target.value='';
-    for(const f of files){try{S[name].push(await shrink(await readFile(f),name==='logo'?600:1024))}catch(err){setStatus('Bild nicht lesbar: '+f.name,true)}}
+    for(const f of files){try{S[name].push(await shrink(await readFile(f),name==='logo'?600:(name==='avatar'?1280:1024)))}catch(err){setStatus('Bild nicht lesbar: '+f.name,true)}}
     S[name]=S[name].slice(-max);put(name,S[name]);render(name,max);updateSetup();
   };
 }
 
 function updateSetup(){
-  const ok=S.key&&S.body.length&&S.face.length;
+  const ok=S.avatar.length||(S.key&&S.body.length&&S.face.length);
   $('readyCard').style.display=ok?'':'none';
-  $('readyFaces').innerHTML=ok?S.face.slice(0,1).concat(S.body).map(u=>`<img src="${u}">`).join(''):'';
-  if(ok&&!updateSetup.done){$('setup').open=false;updateSetup.done=true}
-  if(!ok)$('setup').open=true;
+  $('readyFaces').innerHTML=ok?(S.avatar.length?S.avatar:S.face.slice(0,1).concat(S.body)).map(u=>`<img src="${u}">`).join(''):'';
+  
 }
 function setStatus(t,err,busy){$('status').className=err?'err':'';$('status').innerHTML=(busy?'<span class="spin"></span>':'')+t.replace(/</g,'&lt;')}
 
@@ -183,6 +193,34 @@ async function generate(){
   if(/quota|RESOURCE_EXHAUSTED|billing|free tier|limit: 0/i.test(m))throw new Error('Google erlaubt mit diesem Schlüssel gerade keine (kostenlosen) Bilder.\n→ Später nochmal probieren, oder: Bild in der Gemini-App erzeugen und unten bei „Nur beschriften“ hochladen.\n\nGoogle sagt: '+m.slice(0,200));
   if(/location|region|country/i.test(m))throw new Error('In dieser Region nicht verfügbar: '+m);
   throw last;
+}
+
+/* Kostenlos: virtuelle Anprobe über Hugging Face */
+const SPACES=[
+ {id:'yisol/IDM-VTON',ep:'/tryon',args:(p,g,h)=>[{background:p,layers:[],composite:null},g,S.extra||'clothing',true,true,30,Math.floor(Math.random()*1e6)]},
+ {id:'Kwai-Kolors/Kolors-Virtual-Try-On',ep:'/tryon',args:(p,g)=>[p,g,0,true]},
+];
+const toBlob=async u=>(await fetch(u)).blob();
+async function tryOn(){
+  const {Client,handle_file}=await import('https://cdn.jsdelivr.net/npm/@gradio/client@1/dist/index.min.js');
+  let person=await toBlob(S.avatar[0]);const errs=[];
+  for(let i=0;i<S.cloth.length;i++){
+    const garm=await toBlob(S.cloth[i]);let done=false;
+    for(const sp of SPACES){
+      try{
+        setStatus(`Kleidung ${i+1}/${S.cloth.length} wird angezogen… (${sp.id.split('/')[1]}, kann 30–90 s dauern)`,false,true);
+        const c=await Client.connect(sp.id,S.hf?{hf_token:S.hf}:{});
+        const r=await c.predict(sp.ep,sp.args(handle_file(person),handle_file(garm)));
+        const out=Array.isArray(r.data)?r.data[0]:r.data;const url=out?.url||out?.path||out;
+        if(!url||typeof url!=='string')throw new Error('keine Bild-Antwort');
+        person=await toBlob(url);done=true;break;
+      }catch(e){errs.push(sp.id.split('/')[1]+': '+(e.message||e))}
+    }
+    if(!done){const m=errs.join('\n');
+      if(/quota|ZeroGPU|exceeded|GPU/i.test(m))throw new Error('Das kostenlose Tageskontingent bei Hugging Face ist aufgebraucht.\n→ Mit Hugging-Face-Zugang (Einrichtung) gibt es mehr, sonst morgen wieder.\n\n'+m.slice(0,300));
+      throw new Error('Anprobe hat nicht geklappt (Dienst evtl. ausgelastet – in ein paar Minuten nochmal).\n\n'+m.slice(0,300))}
+  }
+  return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(person)});
 }
 
 /* Layout */
@@ -237,13 +275,15 @@ async function showResult(c,photo){
 let busy=false;
 async function run(){
   if(busy)return;
-  S.key=$('key').value.trim();
-  const miss=[!S.key&&'Gemini-Schlüssel (oben)',!S.body.length&&'Körper-Vorlage (Einrichtung)',!S.face.length&&'Gesicht (Einrichtung)',!S.cloth.length&&'Kleidung'].filter(Boolean);
+  S.key=$('key').value.trim();S.hf=$('hf').value.trim();
+  const free=S.avatar.length>0;
+  const miss=free?[!S.cloth.length&&'Kleidung']:[!S.key&&'Avatar (Einrichtung) oder Gemini-Schlüssel',!S.body.length&&'Körper-Vorlage',!S.face.length&&'Gesicht',!S.cloth.length&&'Kleidung'];
+  miss.splice(0,miss.length,...miss.filter(Boolean));
   if(miss.length)return setStatus('Es fehlt noch: '+miss.join(', '),true);
   busy=true;$('go').disabled=true;const t0=Date.now();
   const tick=()=>setStatus(`Bild wird erzeugt… ${Math.round((Date.now()-t0)/1000)} s (meist 10–40 s)`,false,true);tick();
-  const iv=setInterval(tick,500);
-  try{const photo=await generate();clearInterval(iv);setStatus('Fertig ✓');await showResult(await compose(photo),photo)}
+  const iv=free?0:setInterval(tick,500);
+  try{const photo=free?await tryOn():await generate();clearInterval(iv);setStatus('Fertig ✓');await showResult(await compose(photo),photo)}
   catch(e){clearInterval(iv);setStatus('⚠️ '+e.message,true)}
   finally{busy=false;$('go').disabled=false}
 }
@@ -253,11 +293,12 @@ $('ownIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
 /* Start */
 (async()=>{
   try{for(const k of Object.keys(S)){const v=await get(k);if(v!==undefined)S[k]=v}}catch(_){setStatus('Speicher nicht verfügbar – Fotos werden nicht gemerkt.',true)}
-  $('key').value=S.key;$('slogan').value=S.slogan||'Stilvoll & bequem ♡';$('addr').value=S.addr||'Hansastr. 1|46236 Bottrop';$('extra').value=S.extra||'';S.slogan=$('slogan').value;S.addr=$('addr').value;
+  $('key').value=S.key;$('hf').value=S.hf;$('slogan').value=S.slogan||'Stilvoll & bequem ♡';$('addr').value=S.addr||'Hansastr. 1|46236 Bottrop';$('extra').value=S.extra||'';S.slogan=$('slogan').value;S.addr=$('addr').value;
   if(S.key)$('keyCard').querySelector('.hint').textContent='Schlüssel gespeichert ✓';
-  for(const k of ['key','slogan','addr','extra'])$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();put(k,S[k])});
-  [['body',1],['face',4],['cloth',4],['logo',1]].forEach(([n,m])=>{picker(n,m);render(n,m)});
+  for(const k of ['hf','key','slogan','addr','extra'])$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();put(k,S[k])});
+  [['avatar',1],['body',1],['face',4],['cloth',4],['logo',1]].forEach(([n,m])=>{picker(n,m);render(n,m)});
   $('key').addEventListener('change',updateSetup);updateSetup();
+  $('setup').open=!(S.avatar.length||(S.key&&S.body.length&&S.face.length));
 })();
 </script>
 </body>
