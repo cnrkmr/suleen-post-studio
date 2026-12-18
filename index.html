@@ -1,136 +1,248 @@
 <!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><title>SuLeen Post-Studio</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>SuLeen Studio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SuLeen Studio">
+<meta name="theme-color" content="#c2417a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <style>
-body{font-family:Nunito,sans-serif;background:#fdf3f6;margin:0;padding:16px;color:#333}
-h1{font-family:'Great Vibes';font-size:48px;margin:0;color:#7a1f45}
-.card{background:#fff;border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 2px 8px #0001}
-label{font-weight:700;display:block;margin:8px 0 4px}
-input[type=text],input[type=password],textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid #ddd;border-radius:8px}
-.thumbs img{height:80px;margin:4px;border-radius:6px}
-button{background:#c2417a;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-size:16px;margin:6px 4px 0 0;cursor:pointer}
-button:disabled{opacity:.5}
-#out canvas{width:100%;max-width:540px;border-radius:10px;display:block;margin-top:10px}
-#status{margin-top:8px;color:#7a1f45}
-.wrap{max-width:720px;margin:auto}
-</style></head><body><div class="wrap">
-<h1>SuLeen Post-Studio</h1>
+*{box-sizing:border-box}
+body{font-family:Nunito,system-ui,sans-serif;background:#fdf3f6;margin:0;color:#333;padding:env(safe-area-inset-top) 0 40px}
+.wrap{max-width:640px;margin:auto;padding:12px}
+h1{font-family:'Great Vibes',cursive;font-size:52px;margin:4px 0 0;color:#7a1f45;text-align:center}
+.sub{text-align:center;margin:-6px 0 8px;color:#7a1f45}
+.card{background:#fff;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 2px 10px #0001}
+.card h2{font-size:17px;margin:0 0 6px}
+.hint{font-size:13px;color:#888;margin:2px 0 8px}
+input[type=text],input[type=password]{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;font-size:16px}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.thumbs div{position:relative}
+.thumbs img{height:86px;width:70px;object-fit:cover;border-radius:8px;display:block}
+.thumbs b{position:absolute;top:-6px;right:-6px;background:#333;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:21px;font-size:14px;cursor:pointer}
+.pick{display:inline-block;background:#f6dce7;color:#7a1f45;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+.pick input{display:none}
+button.main{width:100%;background:#c2417a;color:#fff;border:0;padding:16px;border-radius:14px;font-size:18px;font-weight:700;margin-top:6px}
+button.main:disabled{opacity:.5}
+button.sec{background:#fff;border:2px solid #c2417a;color:#c2417a;padding:10px 14px;border-radius:10px;font-size:15px;font-weight:700;margin:6px 6px 0 0}
+#status{margin:10px 0;color:#7a1f45;font-weight:700;white-space:pre-wrap}
+#status.err{color:#b00020}
+.result canvas,.result img{width:100%;border-radius:12px;display:block}
+details summary{cursor:pointer;font-weight:700}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid #f6dce7;border-top-color:#c2417a;border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body><div class="wrap">
+<h1>SuLeen</h1>
+<div class="sub">Post-Studio</div>
 
-<div class="card">
-<label>Gemini API-Key (bleibt nur in diesem Browser)</label>
-<input type="password" id="key" placeholder="AIza…">
+<div class="card" id="keyCard">
+  <h2>🔑 Gemini-Schlüssel</h2>
+  <div class="hint">Einmalig: auf <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> anmelden → „Create API key“ → kopieren → hier einfügen. Bleibt nur auf diesem Handy.</div>
+  <input type="password" id="key" placeholder="AIza…" autocomplete="off">
 </div>
 
 <div class="card">
-<label>0. Körper-Vorlage (Figur & Pose, z.B. das KI-Bild)</label>
-<input type="file" id="body" accept="image/*"><div class="thumbs" id="bodyThumb"></div>
-<label>1. Gesicht – Fotos deiner Mutter (1–4, Gesicht klar sichtbar)</label>
-<input type="file" id="ref" accept="image/*" multiple>
-<div class="thumbs" id="refThumbs"></div>
-<button id="clearRef" style="background:#999">Referenzen löschen</button>
+  <h2>1. Körper-Vorlage</h2>
+  <div class="hint">Figur & Pose (z.B. das KI-Bild). Einmalig, wird gespeichert.</div>
+  <label class="pick">📷 Bild wählen<input type="file" id="bodyIn" accept="image/*"></label>
+  <div class="thumbs" id="bodyTh"></div>
 </div>
 
 <div class="card">
-<label>2. Kleidungsstück(e) – Fotos vom Bügel/flach</label>
-<input type="file" id="cloth" accept="image/*" multiple>
-<div class="thumbs" id="clothThumbs"></div>
-<label>Zusatzwunsch (optional)</label>
-<input type="text" id="extra" placeholder="z.B. mit beiger Culotte und weißen Sneakern">
+  <h2>2. Gesicht</h2>
+  <div class="hint">1–4 Fotos deiner Mutter, Gesicht gut sichtbar. Einmalig, wird gespeichert.</div>
+  <label class="pick">📷 Fotos wählen<input type="file" id="faceIn" accept="image/*" multiple></label>
+  <div class="thumbs" id="faceTh"></div>
 </div>
 
 <div class="card">
-<label>3. Text auf dem Bild</label>
-<input type="text" id="slogan" value="Stilvoll & bequem ♡">
-<label>Adresse</label>
-<input type="text" id="addr" value="Hansastr. 1|46236 Bottrop">
-<label>Logo (optional, sonst Schriftzug „SuLeen")</label>
-<input type="file" id="logo" accept="image/*">
+  <h2>3. Kleidung</h2>
+  <div class="hint">Fotos vom Teil (Bügel, flach, oder an einer Puppe). Mehrere Teile = ganzes Outfit.</div>
+  <label class="pick">👗 Fotos wählen<input type="file" id="clothIn" accept="image/*" multiple></label>
+  <div class="thumbs" id="clothTh"></div>
+  <div class="hint" style="margin-top:10px">Zusatzwunsch (optional)</div>
+  <input type="text" id="extra" placeholder="z.B. mit weißen Sneakern, Hände in den Taschen">
 </div>
 
-<button id="go">✨ Bild erzeugen</button>
-<div class="card"><label>Kostenlos-Weg: Foto selbst in Gemini erzeugt? Hier hochladen – die App legt nur Logo/Text drüber</label>
-<input type="file" id="own" accept="image/*"></div>
+<div class="card">
+  <details>
+    <summary>✏️ Text & Logo</summary>
+    <div class="hint" style="margin-top:8px">Spruch</div>
+    <input type="text" id="slogan" value="Stilvoll & bequem ♡">
+    <div class="hint" style="margin-top:8px">Adresse (2 Zeilen, mit | trennen)</div>
+    <input type="text" id="addr" value="Hansastr. 1|46236 Bottrop">
+    <div class="hint" style="margin-top:8px">Logo (optional, sonst Schriftzug „SuLeen“)</div>
+    <label class="pick">Logo wählen<input type="file" id="logoIn" accept="image/*"></label>
+    <div class="thumbs" id="logoTh"></div>
+    <div style="margin-top:8px"><label><input type="checkbox" id="ovl" checked> Text aufs Bild</label></div>
+  </details>
+</div>
+
+<button class="main" id="go">✨ Bild erzeugen</button>
 <div id="status"></div>
 <div id="out"></div>
+
+<div class="card">
+  <details>
+    <summary>🆓 Foto schon fertig? Nur beschriften</summary>
+    <div class="hint" style="margin-top:8px">Bild z.B. in der Gemini-App erzeugt → hier wählen, Logo & Text kommen drauf.</div>
+    <label class="pick">Foto wählen<input type="file" id="ownIn" accept="image/*"></label>
+  </details>
+</div>
 </div>
 
 <script>
 const $=id=>document.getElementById(id);
-const LS=localStorage;
-$('key').value=LS.getItem('gk')||'';
-$('key').onchange=()=>LS.setItem('gk',$('key').value.trim());
-['slogan','addr'].forEach(k=>{if(LS.getItem(k))$(k).value=LS.getItem(k);$(k).onchange=()=>LS.setItem(k,$(k).value)});
+const MODELS=['gemini-2.5-flash-image','gemini-2.5-flash-image-preview','gemini-2.0-flash-preview-image-generation'];
 
-const readFile=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
-// verkleinern, damit localStorage & API nicht platzen
-const shrink=(url,max=1024)=>new Promise(r=>{const i=new Image();i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.88))};i.src=url});
+/* Speicher (IndexedDB) */
+const db=new Promise((ok,no)=>{const r=indexedDB.open('suleen',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const get=async k=>{const d=await db;return new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})};
+const put=async(k,v)=>{const d=await db;return new Promise(r=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r})};
 
-let BODY_REF=localStorage.getItem('bodyref');
-const DEFAULT_REFS=[];
-let refs=JSON.parse(LS.getItem('refs_v2')||'null')||DEFAULT_REFS.slice(),cloths=[],logo=LS.getItem('logo');
-const show=(el,arr)=>{$(el).innerHTML=arr.map(u=>`<img src="${u}">`).join('')};
-show('refThumbs',refs);if(BODY_REF)show('bodyThumb',[BODY_REF]);
-$('body').onchange=async e=>{BODY_REF=await shrink(await readFile(e.target.files[0]));LS.setItem('bodyref',BODY_REF);show('bodyThumb',[BODY_REF])};
-$('ref').onchange=async e=>{for(const f of e.target.files)refs.push(await shrink(await readFile(f)));refs=refs.slice(-4);try{LS.setItem('refs_v2',JSON.stringify(refs))}catch(_){$('status').textContent=('Speicher voll – weniger/kleinere Fotos')}show('refThumbs',refs)};
-$('clearRef').onclick=()=>{refs=[];LS.removeItem('refs_v2');show('refThumbs',refs)};
-$('cloth').onchange=async e=>{cloths=[];for(const f of e.target.files)cloths.push(await shrink(await readFile(f)));show('clothThumbs',cloths)};
-$('logo').onchange=async e=>{logo=await shrink(await readFile(e.target.files[0]),600);LS.setItem('logo',logo)};
+let S={key:'',body:[],face:[],cloth:[],logo:[],slogan:'',addr:'',extra:''};
 
-const part=u=>({inline_data:{mime_type:u.slice(5,u.indexOf(';')),data:u.split(',')[1]}});
+/* Bilder */
+const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+const loadImg=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Bild konnte nicht geladen werden'));i.src=u});
+async function shrink(url,max=1024){const i=await loadImg(url);const s=Math.min(1,max/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.88)}
 
-async function generate(){
-  const key=$('key').value.trim();
-  if(!key)throw new Error('API-Key fehlt');
-  if(!BODY_REF)throw new Error('Körper-Vorlage hochladen');
-  if(!refs.length||!cloths.length)throw new Error('Referenzfotos und Kleidung hochladen');
-  const prompt=`Fashion photo for a women's boutique Instagram post. Image 1 is the BODY reference: use exactly this body shape, figure, height, pose and style of photo. The next ${refs.length} image(s) show the FACE and identity of the woman: her face, facial features, smile, skin tone and hair must be EXACTLY this woman, photorealistic – do NOT use the face from image 1. The last ${cloths.length} image(s) show garment(s): dress her in exactly these garments, preserving color, pattern, material and cut faithfully. ${$('extra').value} Full body, standing relaxed and smiling, in a bright boutique with vertical light wooden slat wall and light wooden floor, soft natural light, portrait orientation 4:5. Leave some empty space on the left side. No text, no logos.`;
-  const body={contents:[{parts:[{text:prompt},part(BODY_REF),...refs.map(part),...cloths.map(part)]}],generationConfig:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:'4:5'}}};
-  const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),60000);
-  let res;try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body),signal:ac.signal});}catch(e){throw new Error(e.name==='AbortError'?'Keine Antwort von Gemini nach 60 s – Schlüssel/Internet prüfen oder Kostenlos-Weg nutzen':'Verbindung fehlgeschlagen: '+e.message)}finally{clearTimeout(tm)}
-  const j=await res.json();
-  if(!res.ok){const m=j.error?.message||res.status;throw new Error(/quota|billing|limit|RESOURCE_EXHAUSTED/i.test(m)?'Gemini-Bildmodell ist mit diesem Schlüssel nicht kostenlos ('+m+'). → Kostenlos-Weg unten nutzen.':m)}
-  const p=(j.candidates?.[0]?.content?.parts||[]).find(p=>p.inlineData||p.inline_data);
-  if(!p)throw new Error('Kein Bild zurückbekommen – evtl. Fotos/Prompt anpassen');
-  const d=p.inlineData||p.inline_data;
-  return `data:${d.mimeType||d.mime_type};base64,${d.data}`;
+function render(name,max){
+  const el=$(name+'Th');el.innerHTML='';
+  S[name].forEach((u,i)=>{const d=document.createElement('div');d.innerHTML=`<img src="${u}"><b>×</b>`;d.querySelector('b').onclick=()=>{S[name].splice(i,1);put(name,S[name]);render(name,max)};el.appendChild(d)});
+}
+function picker(name,max){
+  $(name+'In').onchange=async e=>{
+    const files=[...e.target.files];e.target.value='';
+    for(const f of files){try{S[name].push(await shrink(await readFile(f),name==='logo'?600:1024))}catch(err){setStatus('Bild nicht lesbar: '+f.name,true)}}
+    S[name]=S[name].slice(-max);put(name,S[name]);render(name,max);
+  };
 }
 
-const loadImg=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=u});
-function blob(ctx,x,y,w,h,rot){ // rosa Pinselfläche
-  ctx.save();ctx.translate(x+w/2,y+h/2);ctx.rotate(rot);ctx.fillStyle='rgba(240,170,200,.85)';
-  ctx.beginPath();for(let a=0;a<Math.PI*2;a+=.15){const rx=w/2*(1+Math.random()*.06),ry=h/2*(1+Math.random()*.1);ctx.lineTo(Math.cos(a)*rx,Math.sin(a)*ry)}ctx.fill();ctx.restore();
+function setStatus(t,err,busy){$('status').className=err?'err':'';$('status').innerHTML=(busy?'<span class="spin"></span>':'')+t.replace(/</g,'&lt;')}
+
+/* Gemini */
+const part=u=>({inline_data:{mime_type:u.slice(5,u.indexOf(';')),data:u.split(',')[1]}});
+function buildPrompt(){
+  const nF=S.face.length,nC=S.cloth.length;
+  return `Create a photorealistic fashion photo for a women's boutique Instagram post.
+IMAGE 1 is the BODY reference: copy exactly this body shape, figure, height and proportions, and a similar relaxed standing pose.
+IMAGES 2 to ${1+nF} show the FACE and identity: the woman in the result must have EXACTLY this face, facial features, smile, skin tone and hair. Do NOT use the face from image 1.
+IMAGES ${2+nF} to ${1+nF+nC} show the GARMENT(S): dress her in exactly these garments, preserving color, pattern, texture, material and cut faithfully.
+${S.extra?('Extra: '+S.extra):''}
+Full body from head to shoes, smiling, in a bright boutique with a vertical light-wood slat wall and light wooden floor, soft natural light, high-end catalogue look. Portrait 4:5. Keep the woman slightly right of center so there is free space on the left. No text, no logos, no watermark.`;
+}
+async function callGemini(model){
+  const old=model.includes('2.0');
+  const body={contents:[{parts:[{text:buildPrompt()},part(S.body[0]),...S.face.map(part),...S.cloth.map(part)]}],
+    generationConfig:old?{responseModalities:['TEXT','IMAGE']}:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:'4:5'}}};
+  const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),90000);
+  let res;
+  try{res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify(body),signal:ac.signal})}
+  catch(e){throw new Error(e.name==='AbortError'?'Gemini antwortet nicht (90 s). Internet prüfen und nochmal versuchen.':'Keine Verbindung zu Gemini: '+e.message)}
+  finally{clearTimeout(tm)}
+  let j={};try{j=await res.json()}catch(_){}
+  if(!res.ok){const e=new Error(j.error?.message||('HTTP '+res.status));e.status=res.status;throw e}
+  const c=j.candidates?.[0];
+  const p=(c?.content?.parts||[]).find(p=>p.inlineData||p.inline_data);
+  if(!p){const why=c?.finishReason||j.promptFeedback?.blockReason||'';const txt=(c?.content?.parts||[]).map(p=>p.text||'').join(' ').slice(0,200);
+    throw new Error('Gemini hat kein Bild geliefert'+(why?` (${why})`:'')+(txt?': '+txt:'')+'. Einfach nochmal versuchen, ggf. andere Fotos.')}
+  const d=p.inlineData||p.inline_data;
+  return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`;
+}
+async function generate(){
+  let last;
+  for(const m of MODELS){
+    try{return await callGemini(m)}
+    catch(e){last=e;const modelGone=(e.status===404||e.status===400)&&/not found|not supported/i.test(e.message);if(!modelGone)break}
+  }
+  const m=last.message||'';
+  if(/API key not valid|API_KEY_INVALID/i.test(m))throw new Error('Der Schlüssel ist ungültig. Bitte neu von aistudio.google.com/apikey kopieren.');
+  if(/quota|RESOURCE_EXHAUSTED|billing|free tier|limit: 0/i.test(m))throw new Error('Google erlaubt mit diesem Schlüssel gerade keine (kostenlosen) Bilder.\n→ Später nochmal probieren, oder: Bild in der Gemini-App erzeugen und unten bei „Nur beschriften“ hochladen.\n\nGoogle sagt: '+m.slice(0,200));
+  if(/location|region|country/i.test(m))throw new Error('In dieser Region nicht verfügbar: '+m);
+  throw last;
+}
+
+/* Layout */
+function brush(x,cx,cy,w,h,rot){
+  x.save();x.translate(cx,cy);x.rotate(rot);
+  for(let k=0;k<3;k++){x.fillStyle=`rgba(238,160,195,${k?0.35:0.8})`;x.beginPath();
+    for(let a=0;a<=Math.PI*2+.01;a+=.12){const rx=w/2*(1+Math.sin(a*7+k)*.03+k*.03),ry=h/2*(1+Math.cos(a*9+k)*.06+k*.04);x.lineTo(Math.cos(a)*rx,Math.sin(a)*ry)}x.fill()}
+  x.restore();
 }
 async function compose(photo){
-  await document.fonts.load('80px "Great Vibes"');
+  try{await document.fonts.load('80px "Great Vibes"');await document.fonts.load('bold 40px Nunito')}catch(_){}
   const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const im=await loadImg(photo);const s=Math.max(W/im.width,H/im.height);
-  x.drawImage(im,(W-im.width*s)/2,(H-im.height*s)/2,im.width*s,im.height*s);
-  // Logo oben links
-  if(logo){const l=await loadImg(logo);const lw=420,lh=l.height*lw/l.width;x.drawImage(l,30,30,lw,lh)}
-  else{blob(x,20,40,460,230,-.04);x.fillStyle='#2b0d1c';x.font='150px "Great Vibes"';x.fillText('SuLeen',45,195);x.font='38px Nunito';x.fillText('Damenboutique',150,250)}
-  // Slogan
-  blob(x,30,880,400,260,-.06);x.fillStyle='#1a0a12';x.font='88px "Great Vibes"';
-  const sl=$('slogan').value;const words=sl.split(' ');const mid=Math.ceil(words.length/2);
-  x.fillText(words.slice(0,mid).join(' '),70,990);x.fillText(words.slice(mid).join(' '),110,1090);
-  // Adresse
-  x.font='40px Nunito';x.fillStyle='#222';const ad=$('addr').value.split('|');
-  x.fillText('📍 '+(ad[0]||''),50,1240);x.fillText('     '+(ad[1]||''),50,1288);
-  x.strokeStyle='#c2417a';x.lineWidth=4;x.beginPath();x.moveTo(50,1310);x.quadraticCurveTo(200,1300,330,1312);x.stroke();
+  x.drawImage(im,(W-im.width*s)/2,Math.min(0,(H-im.height*s)*0.15),im.width*s,im.height*s);
+  if(!$('ovl').checked)return c;
+  if(S.logo[0]){const l=await loadImg(S.logo[0]);const lw=440,lh=Math.min(300,l.height*lw/l.width);x.drawImage(l,30,40,lw,lh)}
+  else{brush(x,250,170,470,250,-.04);x.fillStyle='#2b0d1c';x.font='160px "Great Vibes"';x.fillText('SuLeen',40,200);
+    x.font='40px Nunito';x.fillText('Damenboutique',140,262);x.strokeStyle='#c2417a';x.lineWidth=4;x.beginPath();x.moveTo(130,285);x.quadraticCurveTo(250,275,380,284);x.stroke()}
+  const sl=(S.slogan||'').trim();
+  if(sl){const w=sl.split(/\s+/);const mid=Math.ceil(w.length/2);const l1=w.slice(0,mid).join(' '),l2=w.slice(mid).join(' ');
+    brush(x,230,1010,420,l2?250:150,-.06);x.fillStyle='#1a0a12';x.font='92px "Great Vibes"';
+    x.fillText(l1,50,l2?990:1035);if(l2)x.fillText(l2,90,1090)}
+  const ad=(S.addr||'').split('|').map(s=>s.trim()).filter(Boolean);
+  if(ad.length){x.font='bold 42px Nunito';const tw=Math.max(...ad.map(a=>x.measureText(a).width));
+    x.fillStyle='rgba(255,255,255,.6)';x.fillRect(30,1195,tw+95,ad.length*50+28);
+    x.fillStyle='#222';x.beginPath();x.arc(62,1232,15,Math.PI,0);x.lineTo(62,1262);x.closePath();x.fill();
+    x.fillStyle='#fff';x.beginPath();x.arc(62,1232,6,0,7);x.fill();x.fillStyle='#222';
+    ad.forEach((a,i)=>x.fillText(a,95,1248+i*50));}
   return c;
 }
 
-$('go').onclick=async()=>{
-  $('go').disabled=true;$('status').textContent='Erzeuge Bild… (ca. 10–30 s)';
-  try{
-    const photo=await generate();const c=await compose(photo);
-    const box=document.createElement('div');box.className='card';box.appendChild(c);
-    const a=document.createElement('a');a.textContent='⬇️ Herunterladen';a.download='suleen-'+Date.now()+'.png';a.href=c.toDataURL('image/png');
-    const b=document.createElement('button');b.textContent='nur Foto (ohne Text)';b.onclick=()=>{const l=document.createElement('a');l.href=photo;l.download='foto.png';l.click()};
-    box.append(document.createElement('br'),a,' ',b);$('out').prepend(box);$('status').textContent='Fertig ✓';
-  }catch(e){$('status').textContent='Fehler: '+e.message}
-  $('go').disabled=false;
-};
-$('own').onchange=async e=>{const photo=await readFile(e.target.files[0]);const c=await compose(photo);
-const box=document.createElement('div');box.className='card';box.appendChild(c);const a=document.createElement('a');a.textContent='⬇️ Herunterladen';a.download='suleen-'+Date.now()+'.png';a.href=c.toDataURL('image/png');box.append(document.createElement('br'),a);$('out').prepend(box)};
-</script></body></html>
+/* Ergebnis */
+function canvasBlob(c){return new Promise(r=>c.toBlob(r,'image/jpeg',.93))}
+async function showResult(c,photo){
+  const box=document.createElement('div');box.className='card result';
+  const img=document.createElement('img');img.src=c.toDataURL('image/jpeg',.93);img.alt='Ergebnis';box.appendChild(img);
+  const hint=document.createElement('div');hint.className='hint';hint.style.marginTop='8px';hint.textContent='Tipp: Bild lange drücken → „Zu Fotos hinzufügen“.';box.appendChild(hint);
+  const share=document.createElement('button');share.className='sec';share.textContent='📤 Teilen / Speichern';
+  share.onclick=async()=>{const b=await canvasBlob(c);const f=new File([b],'suleen-'+Date.now()+'.jpg',{type:'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(_){}}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();a.remove()}};
+  box.appendChild(share);
+  if(photo){
+    const raw=document.createElement('button');raw.className='sec';raw.textContent='Foto ohne Text';
+    raw.onclick=()=>{const w=document.createElement('img');w.src=photo;w.style.cssText='width:100%;border-radius:12px;margin-top:8px';box.appendChild(w);raw.remove()};box.appendChild(raw);
+    const again=document.createElement('button');again.className='sec';again.textContent='🔁 Nochmal';again.onclick=run;box.appendChild(again);
+  }
+  $('out').prepend(box);box.scrollIntoView({behavior:'smooth'});
+}
+
+/* Ablauf */
+let busy=false;
+async function run(){
+  if(busy)return;
+  S.key=$('key').value.trim();
+  const miss=[!S.key&&'Gemini-Schlüssel (oben)',!S.body.length&&'Körper-Vorlage (1.)',!S.face.length&&'Gesicht (2.)',!S.cloth.length&&'Kleidung (3.)'].filter(Boolean);
+  if(miss.length)return setStatus('Es fehlt noch: '+miss.join(', '),true);
+  busy=true;$('go').disabled=true;const t0=Date.now();
+  const tick=()=>setStatus(`Bild wird erzeugt… ${Math.round((Date.now()-t0)/1000)} s (meist 10–40 s)`,false,true);tick();
+  const iv=setInterval(tick,500);
+  try{const photo=await generate();clearInterval(iv);setStatus('Fertig ✓');await showResult(await compose(photo),photo)}
+  catch(e){clearInterval(iv);setStatus('⚠️ '+e.message,true)}
+  finally{busy=false;$('go').disabled=false}
+}
+$('go').onclick=run;
+$('ownIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const p=await shrink(await readFile(f),1600);await showResult(await compose(p),null);setStatus('Fertig ✓')}catch(err){setStatus('⚠️ '+err.message,true)}};
+
+/* Start */
+(async()=>{
+  try{for(const k of Object.keys(S)){const v=await get(k);if(v!==undefined)S[k]=v}}catch(_){setStatus('Speicher nicht verfügbar – Fotos werden nicht gemerkt.',true)}
+  $('key').value=S.key;$('slogan').value=S.slogan||'Stilvoll & bequem ♡';$('addr').value=S.addr||'Hansastr. 1|46236 Bottrop';$('extra').value=S.extra||'';S.slogan=$('slogan').value;S.addr=$('addr').value;
+  if(S.key)$('keyCard').querySelector('.hint').textContent='Schlüssel gespeichert ✓';
+  for(const k of ['key','slogan','addr','extra'])$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();put(k,S[k])});
+  [['body',1],['face',4],['cloth',4],['logo',1]].forEach(([n,m])=>{picker(n,m);render(n,m)});
+})();
+</script>
+</body>
+</html>
