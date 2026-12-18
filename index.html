@@ -42,6 +42,7 @@ details summary{cursor:pointer;font-weight:700}
 <h1>SuLeen</h1>
 <div class="sub">Post-Studio</div>
 
+<details id="setup" open><summary class="card" style="display:block">⚙️ Einrichtung (Model & Schlüssel)</summary>
 <div class="card" id="keyCard">
   <h2>🔑 Gemini-Schlüssel</h2>
   <div class="hint">Einmalig: auf <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> anmelden → „Create API key“ → kopieren → hier einfügen. Bleibt nur auf diesem Handy.</div>
@@ -49,21 +50,28 @@ details summary{cursor:pointer;font-weight:700}
 </div>
 
 <div class="card">
-  <h2>1. Körper-Vorlage</h2>
+  <h2>Körper-Vorlage</h2>
   <div class="hint">Figur & Pose (z.B. das KI-Bild). Einmalig, wird gespeichert.</div>
   <label class="pick">📷 Bild wählen<input type="file" id="bodyIn" accept="image/*"></label>
   <div class="thumbs" id="bodyTh"></div>
 </div>
 
 <div class="card">
-  <h2>2. Gesicht</h2>
+  <h2>Gesicht</h2>
   <div class="hint">1–4 Fotos deiner Mutter, Gesicht gut sichtbar. Einmalig, wird gespeichert.</div>
   <label class="pick">📷 Fotos wählen<input type="file" id="faceIn" accept="image/*" multiple></label>
   <div class="thumbs" id="faceTh"></div>
 </div>
 
+</details>
+
+<div class="card" id="readyCard" style="display:none;text-align:center">
+  <div id="readyFaces" class="thumbs" style="justify-content:center"></div>
+  <div class="hint" style="margin-top:6px">Model ist eingerichtet ✓ – einfach Kleidung hochladen</div>
+</div>
+
 <div class="card">
-  <h2>3. Kleidung</h2>
+  <h2>👗 Kleidung</h2>
   <div class="hint">Fotos vom Teil (Bügel, flach, oder an einer Puppe). Mehrere Teile = ganzes Outfit.</div>
   <label class="pick">👗 Fotos wählen<input type="file" id="clothIn" accept="image/*" multiple></label>
   <div class="thumbs" id="clothTh"></div>
@@ -116,16 +124,23 @@ async function shrink(url,max=1024){const i=await loadImg(url);const s=Math.min(
 
 function render(name,max){
   const el=$(name+'Th');el.innerHTML='';
-  S[name].forEach((u,i)=>{const d=document.createElement('div');d.innerHTML=`<img src="${u}"><b>×</b>`;d.querySelector('b').onclick=()=>{S[name].splice(i,1);put(name,S[name]);render(name,max)};el.appendChild(d)});
+  S[name].forEach((u,i)=>{const d=document.createElement('div');d.innerHTML=`<img src="${u}"><b>×</b>`;d.querySelector('b').onclick=()=>{S[name].splice(i,1);put(name,S[name]);render(name,max);updateSetup()};el.appendChild(d)});
 }
 function picker(name,max){
   $(name+'In').onchange=async e=>{
     const files=[...e.target.files];e.target.value='';
     for(const f of files){try{S[name].push(await shrink(await readFile(f),name==='logo'?600:1024))}catch(err){setStatus('Bild nicht lesbar: '+f.name,true)}}
-    S[name]=S[name].slice(-max);put(name,S[name]);render(name,max);
+    S[name]=S[name].slice(-max);put(name,S[name]);render(name,max);updateSetup();
   };
 }
 
+function updateSetup(){
+  const ok=S.key&&S.body.length&&S.face.length;
+  $('readyCard').style.display=ok?'':'none';
+  $('readyFaces').innerHTML=ok?S.face.slice(0,1).concat(S.body).map(u=>`<img src="${u}">`).join(''):'';
+  if(ok&&!updateSetup.done){$('setup').open=false;updateSetup.done=true}
+  if(!ok)$('setup').open=true;
+}
 function setStatus(t,err,busy){$('status').className=err?'err':'';$('status').innerHTML=(busy?'<span class="spin"></span>':'')+t.replace(/</g,'&lt;')}
 
 /* Gemini */
@@ -223,7 +238,7 @@ let busy=false;
 async function run(){
   if(busy)return;
   S.key=$('key').value.trim();
-  const miss=[!S.key&&'Gemini-Schlüssel (oben)',!S.body.length&&'Körper-Vorlage (1.)',!S.face.length&&'Gesicht (2.)',!S.cloth.length&&'Kleidung (3.)'].filter(Boolean);
+  const miss=[!S.key&&'Gemini-Schlüssel (oben)',!S.body.length&&'Körper-Vorlage (Einrichtung)',!S.face.length&&'Gesicht (Einrichtung)',!S.cloth.length&&'Kleidung'].filter(Boolean);
   if(miss.length)return setStatus('Es fehlt noch: '+miss.join(', '),true);
   busy=true;$('go').disabled=true;const t0=Date.now();
   const tick=()=>setStatus(`Bild wird erzeugt… ${Math.round((Date.now()-t0)/1000)} s (meist 10–40 s)`,false,true);tick();
@@ -242,6 +257,7 @@ $('ownIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
   if(S.key)$('keyCard').querySelector('.hint').textContent='Schlüssel gespeichert ✓';
   for(const k of ['key','slogan','addr','extra'])$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();put(k,S[k])});
   [['body',1],['face',4],['cloth',4],['logo',1]].forEach(([n,m])=>{picker(n,m);render(n,m)});
+  $('key').addEventListener('change',updateSetup);updateSetup();
 })();
 </script>
 </body>
