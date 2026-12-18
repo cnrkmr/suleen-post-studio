@@ -190,7 +190,7 @@ async function generate(){
   }
   const m=last.message||'';
   if(/API key not valid|API_KEY_INVALID/i.test(m))throw new Error('Der Schlüssel ist ungültig. Bitte neu von aistudio.google.com/apikey kopieren.');
-  if(/quota|RESOURCE_EXHAUSTED|billing|free tier|limit: 0/i.test(m))throw new Error('Google erlaubt mit diesem Schlüssel gerade keine (kostenlosen) Bilder.\n→ Später nochmal probieren, oder: Bild in der Gemini-App erzeugen und unten bei „Nur beschriften“ hochladen.\n\nGoogle sagt: '+m.slice(0,200));
+  if(/quota|RESOURCE_EXHAUSTED|billing|free tier|limit: 0/i.test(m)){$('setup').open=true;throw new Error('Gemini ist mit diesem Schlüssel nicht kostenlos.\n→ Für den KOSTENLOSEN Modus oben unter ⚙️ Einrichtung bei „🧍‍♀️ Avatar“ ein Ganzkörperfoto deiner Mutter wählen. Danach wird automatisch der kostenlose Weg genutzt.')}
   if(/location|region|country/i.test(m))throw new Error('In dieser Region nicht verfügbar: '+m);
   throw last;
 }
