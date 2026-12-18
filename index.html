@@ -105,6 +105,8 @@ details summary{cursor:pointer;font-weight:700}
 </div>
 
 <button class="main" id="go">✨ Bild erzeugen</button>
+<button class="main" id="gem" style="background:#fff;color:#c2417a;border:2px solid #c2417a">🆓 An Gemini-App senden (kostenlos)</button>
+<div class="hint" style="text-align:center">Öffnet das Teilen-Menü → „Gemini“ wählen → Text ist schon kopiert, nur noch einfügen & senden.</div>
 <div id="status"></div>
 <div id="out"></div>
 
@@ -288,6 +290,27 @@ async function run(){
   finally{busy=false;$('go').disabled=false}
 }
 $('go').onclick=run;
+function gemPrompt(){
+  const a=S.avatar.length>0;
+  return a?`Bild 1 zeigt meine Mutter (Avatar). Die weiteren Bilder zeigen Kleidung. Erzeuge ein fotorealistisches Ganzkörperfoto: GENAU diese Frau aus Bild 1 (Gesicht, Haare, Figur unverändert) trägt GENAU diese Kleidung (Farbe, Muster, Schnitt exakt). ${S.extra||''} Helle Boutique mit hellen Holzlamellen, weiches Licht, Hochformat 4:5, Frau etwas rechts, links Platz frei. Kein Text, kein Logo.`
+   :`Bild 1 = Körper, Figur und Pose. Bild ${S.face.length>1?'2–'+(1+S.face.length):'2'} = Gesicht und Haare dieser Frau exakt übernehmen, NICHT das Gesicht aus Bild 1. Die restlichen Bilder = genau diese Kleidung anziehen (Farbe, Muster, Schnitt exakt). ${S.extra||''} Fotorealistisch, Ganzkörper, helle Boutique mit Holzlamellen, Hochformat 4:5, links etwas Platz, kein Text.`;
+}
+const fileOf=async(u,n)=>new File([await (await fetch(u)).blob()],n,{type:'image/jpeg'});
+$('gem').onclick=async()=>{
+  const model=S.avatar.length?S.avatar:S.body.concat(S.face);
+  if(!model.length||!S.cloth.length)return setStatus('Es fehlt noch: '+[!model.length&&'Avatar (Einrichtung)',!S.cloth.length&&'Kleidung'].filter(Boolean).join(', '),true);
+  const txt=gemPrompt();
+  try{await navigator.clipboard.writeText(txt)}catch(_){}
+  const files=[];let i=1;for(const u of model.concat(S.cloth))files.push(await fileOf(u,`bild${i++}.jpg`));
+  if(navigator.canShare&&navigator.canShare({files})){
+    try{await navigator.share({files,text:txt});setStatus('Text ist kopiert ✓ – in Gemini ins Textfeld tippen → „Einsetzen“ → senden.\nFertiges Bild speichern und unten bei „Nur beschriften“ hochladen.')}
+    catch(e){if(e.name!=='AbortError')setStatus('Teilen nicht möglich: '+e.message,true)}
+  }else{
+    files.forEach(f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()});
+    window.open('https://gemini.google.com/app','_blank');
+    setStatus('Bilder wurden heruntergeladen und Gemini geöffnet. Text ist kopiert ✓ – Bilder in Gemini hochladen, Text einfügen, senden.\nFertiges Bild unten bei „Nur beschriften“ hochladen.');
+  }
+};
 $('ownIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const p=await shrink(await readFile(f),1600);await showResult(await compose(p),null);setStatus('Fertig ✓')}catch(err){setStatus('⚠️ '+err.message,true)}};
 
 /* Start */
